@@ -1,249 +1,351 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tagihan SPP Bulanan - TK Tadika Puri</title>
-    <link rel="shortcut icon" href="{{ url_for('static', filename='image/logo-transparent.png') }}" type="image/x-icon">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
-        body { background-color: #f8fafc; color: #0f172a; }
-        .layout { display: flex; min-height: 100vh; }
+{% extends 'base_dashboard.html' %}
 
-        .sidebar {
-            width: 270px;
-            background: linear-gradient(180deg, #0277bd 0%, #01579b 100%);
-            color: #ffffff;
-            padding: 28px 20px;
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-        }
-        .sidebar-brand {
-            font-size: 1.25rem;
-            font-weight: 700;
-            margin-bottom: 28px;
-            padding: 0 10px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .sidebar-nav { display: flex; flex-direction: column; gap: 8px; }
-        .sidebar-nav a {
-            text-decoration: none;
-            color: rgba(255, 255, 255, 0.88);
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 0.92rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            transition: 0.2s;
-        }
-        .sidebar-nav a:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
-        .sidebar-nav a.active {
-            background: rgba(255, 255, 255, 0.22);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
+{% block title %}Tagihan SPP Bulanan - TK Tadika Puri{% endblock %}
+{% block mobile_header %}Tagihan SPP Bulanan{% endblock %}
 
-        .sidebar-bottom-card {
-            margin-top: auto;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 16px;
-            padding: 16px;
-            font-size: 0.8rem;
-        }
-        .sidebar-bottom-card small { display: block; opacity: 0.8; margin-bottom: 2px; }
-        .sidebar-bottom-card strong { display: block; font-size: 0.92rem; margin-bottom: 10px; }
-        .sidebar-bottom-card p { font-size: 0.76rem; line-height: 1.5; opacity: 0.9; }
+{% block extra_css %}
+<style>
+  .page-header {
+    margin-bottom: 22px;
+  }
 
-        .main-content { flex: 1; padding: 36px 40px; min-width: 0; }
-        .page-header { margin-bottom: 24px; }
-        .page-header h1 { color: #01579b; font-size: 1.75rem; font-weight: 700; }
-        .page-header p { color: #64748b; font-size: 0.92rem; margin-top: 4px; }
+  .page-header h1 {
+    font-size: 27px;
+    font-weight: 800;
+    color: #0660a9;
+    margin-bottom: 6px;
+    line-height: 1.25;
+  }
 
-        .card-box {
-            background: #ffffff;
-            border-radius: 20px;
-            padding: 28px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-        }
-        .spp-header {
-            display: flex; justify-content: space-between; align-items: center;
-            flex-wrap: wrap; gap: 12px; padding-bottom: 18px; margin-bottom: 20px;
-            border-bottom: 1px dashed #cbd5e1;
-        }
-        .spp-badge-harga {
-            background: #e0f2fe; color: #0369a1; padding: 10px 18px;
-            border-radius: 14px; font-weight: 800; font-size: 1.05rem;
-        }
-        .form-spp {
-            background: #f8fafc; padding: 20px; border-radius: 16px;
-            border: 1px solid #e2e8f0; margin-bottom: 24px;
-        }
-        .form-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;
-        }
-        .form-grid label { display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 5px; }
-        .form-grid select, .form-grid input {
-            width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff;
-        }
-        .btn-kirim {
-            margin-top: 16px; background: #0284c7; color: #fff; border: none;
-            padding: 11px 24px; border-radius: 12px; font-weight: 600; cursor: pointer;
-        }
-        .btn-kirim:hover { background: #0369a1; }
+  .page-header p {
+    font-size: 14.5px;
+    color: #64748b;
+    line-height: 1.5;
+  }
 
-        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 10px; }
-        th { background: #f1f5f9; color: #334155; padding: 12px; text-align: left; }
-        td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
-        .badge { padding: 4px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
-        .badge-lunas { background: #dcfce7; color: #15803d; }
-        .badge-pending { background: #fef3c7; color: #b45309; }
-        .badge-tolak { background: #fee2e2; color: #b91c1c; }
+  .spp-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    border: 1px solid #e2e8f0;
+    margin-bottom: 20px;
+    max-width: 780px;
+  }
 
-        @media (max-width: 768px) {
-            .layout { flex-direction: column; }
-            .sidebar { width: 100%; }
-            .sidebar-bottom-card { display: none; }
-            .main-content { padding: 22px 16px; }
-        }
-    </style>
-</head>
-<body>
-<div class="layout">
-    <aside class="sidebar">
-        <div class="sidebar-brand">TK Tadika Puri</div>
-        <nav class="sidebar-nav">
-            <a href="/dashboard">📊 Dashboard Status</a>
-            <a href="/status_pembayaran">💳 Status Pembayaran</a>
-            <a href="/tagihan_spp" class="active">🧾 Tagihan SPP Bulanan</a>
-            <a href="/">🏠 Halaman Utama</a>
-            <a href="/logout">🚪 Logout</a>
-        </nav>
+  .card-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 6px;
+  }
 
-        <div class="sidebar-bottom-card">
-            <small>Akun Wali Murid</small>
-            <strong>{{ nama }}</strong>
-            <p>Jam Layanan Admin:<br>Senin – Jumat, 08.00 – 15.00 WIB<br>WA: 0812-3456-7890</p>
-        </div>
-    </aside>
+  .card-subtitle {
+    font-size: 14px;
+    color: #64748b;
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
 
-    <main class="main-content">
-        <div class="page-header">
-            <h1>Tagihan & Pembayaran SPP Bulanan</h1>
-            <p>Kelola pembayaran iuran bulanan siswa secara daring dengan mudah</p>
-        </div>
+  .price-pill {
+    display: inline-block;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 18px;
+    font-weight: 800;
+    padding: 10px 18px;
+    border-radius: 12px;
+    border: 1px solid #bae6fd;
+  }
 
-        {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                <div style="background:#dcfce7; color:#15803d; padding:12px 16px; border-radius:12px; margin-bottom:18px; font-weight:600; font-size:0.88rem;">
-                    {{ messages[0] }}
-                </div>
-            {% endif %}
-        {% endwith %}
+  .bank-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
 
-        <div class="card-box">
-            <div class="spp-header">
-                <div>
-                    <h3 style="color:#0f172a; font-size:1.1rem;">Rincian Tarif SPP Siswa</h3>
-                    <small style="color:#64748b;">
-                        Jenjang {{ siswa['jenjang'] if (siswa and siswa['jenjang']) else 'Kinder A' }}
-                        ({{ siswa['tipe_program'] if (siswa and siswa['tipe_program']) else 'Tatap Muka Rutin' }})
-                        — Kelas {{ siswa['kelas'] if (siswa and siswa['kelas']) else 'Reguler' }}
-                    </small>
-                </div>
-                <div class="spp-badge-harga">
-                    Rp {{ "{:,.0f}".format(rincian_spp['total']).replace(',', '.') }} / bulan
-                </div>
-            </div>
+  .bank-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
 
-            {% if status == 'Lunas' %}
-                <form action="{{ url_for('bayar_spp') }}" method="POST" enctype="multipart/form-data" class="form-spp">
-                    <div style="font-weight:700; color:#0f172a; margin-bottom:12px; font-size:0.95rem;">Konfirmasi Transfer SPP Bulanan</div>
-                    <div class="form-grid">
-                        <div>
-                            <label>Bulan Tagihan *</label>
-                            <select name="bulan" required>
-                                <option value="Juli 2026">Juli 2026</option>
-                                <option value="Agustus 2026">Agustus 2026</option>
-                                <option value="September 2026">September 2026</option>
-                                <option value="Oktober 2026">Oktober 2026</option>
-                                <option value="November 2026">November 2026</option>
-                                <option value="Desember 2026">Desember 2026</option>
-                                <option value="Januari 2027">Januari 2027</option>
-                                <option value="Februari 2027">Februari 2027</option>
-                                <option value="Maret 2027">Maret 2027</option>
-                                <option value="April 2027">April 2027</option>
-                                <option value="Mei 2027">Mei 2027</option>
-                                <option value="Juni 2027">Juni 2027</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label>Rekening Tujuan *</label>
-                            <select name="metode_pembayaran" required>
-                                <option value="Bank BCA">Bank BCA - 1234567890 (a.n TK Tadika Puri)</option>
-                                <option value="Bank Mandiri">Bank Mandiri - 0987654321123 (a.n TK Tadika Puri)</option>
-                                <option value="Bank BRI">Bank BRI - 567801009988531 (a.n TK Tadika Puri)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label>Unggah Bukti Transfer *</label>
-                            <input type="file" name="bukti_spp" accept="image/*" required>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn-kirim">Kirim Bukti Pembayaran SPP</button>
-                </form>
+  .bank-box strong {
+    display: block;
+    color: #0660a9;
+    font-size: 13.5px;
+    margin-bottom: 2px;
+  }
 
-                <h4 style="color:#0f172a; margin-bottom:8px;">Riwayat Pembayaran SPP</h4>
-                {% if riwayat_spp %}
-                    <div style="overflow-x:auto;">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Bulan</th>
-                                    <th>Nominal</th>
-                                    <th>Bank</th>
-                                    <th>Tanggal Kirim</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for s in riwayat_spp %}
-                                <tr>
-                                    <td><strong>{{ s['bulan'] }}</strong></td>
-                                    <td>Rp {{ "{:,.0f}".format(s['nominal']).replace(',', '.') }}</td>
-                                    <td>{{ s['metode_pembayaran'] }}</td>
-                                    <td style="color:#64748b;">{{ s['tanggal_upload'] }}</td>
-                                    <td>
-                                        {% if s['status'] == 'Lunas' %}
-                                            <span class="badge badge-lunas">Lunas</span>
-                                        {% elif s['status'] == 'Ditolak' %}
-                                            <span class="badge badge-tolak">Ditolak</span>
-                                        {% else %}
-                                            <span class="badge badge-pending">Menunggu Verifikasi</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <p style="color:#64748b; font-size:0.88rem;">Belum ada riwayat pembayaran SPP bulanan.</p>
-                {% endif %}
-            {% else %}
-                <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:14px 18px; border-radius:12px; font-size:0.9rem;">
-                    ℹ️ Fitur pembayaran SPP bulanan akan otomatis aktif setelah <b>Pembayaran Pendaftaran PPDB</b> Anda diverifikasi (<b>Lunas</b>) oleh Admin.
-                </div>
-            {% endif %}
-        </div>
-    </main>
-</div>
-</body>
-</html>
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 6px;
+  }
+
+  .form-control {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 14px;
+    color: #0f172a;
+    background-color: #ffffff;
+    font-family: inherit;
+  }
+
+  .form-control:focus {
+    outline: none;
+    border-color: #0660a9;
+    box-shadow: 0 0 0 3px rgba(6, 96, 169, 0.14);
+  }
+
+  .btn-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: #0660a9;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 22px;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.2s;
+  }
+
+  .btn-submit:hover {
+    background-color: #044a85;
+  }
+
+  .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .spp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    min-width: 520px;
+  }
+
+  .spp-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+
+  .spp-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .badge-lunas {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  .badge-pending {
+    background: #fef9c3;
+    color: #a16207;
+  }
+
+  .badge-ditolak {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  @media (max-width: 768px) {
+    .page-header h1 {
+      font-size: 22px;
+    }
+
+    .spp-card {
+      padding: 18px;
+    }
+
+    .bank-info-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  {% set jenjang_val = siswa.jenjang if siswa is defined and siswa and siswa.jenjang else 'Kinder A' %}
+  {% set program_val = siswa.tipe_program if siswa is defined and siswa and siswa.tipe_program else 'Tatap Muka Rutin' %}
+  {% set kelas_val = siswa.kelas if siswa is defined and siswa and siswa.kelas else 'Reguler' %}
+  {% set raw_tarif = tarif_spp if tarif_spp is defined else (nominal_spp if nominal_spp is defined else (biaya_spp if biaya_spp is defined else 400000)) %}
+  {% set list_spp = riwayat_spp if riwayat_spp is defined else (data_spp if data_spp is defined else (pembayaran_spp if pembayaran_spp is defined else [])) %}
+
+  <div class="page-header">
+    <h1>Tagihan &amp; Pembayaran SPP Bulanan</h1>
+    <p>Kelola pembayaran iuran bulanan siswa secara daring dengan mudah</p>
+  </div>
+
+  <!-- KARTU 1: RINCIAN TARIF SPP -->
+  <div class="spp-card">
+    <div class="card-title">Rincian Tarif SPP Siswa</div>
+    <div class="card-subtitle">
+      Jenjang {{ jenjang_val }} ({{ program_val }}) &mdash; Kelas {{ kelas_val }}
+    </div>
+    <div class="price-pill">
+      {% if raw_tarif is number %}
+        Rp {{ "{:,.0f}".format(raw_tarif).replace(",", ".") }} / bulan
+      {% else %}
+        {{ raw_tarif }} / bulan
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- KARTU 2: FORM KONFIRMASI TRANSFER SPP -->
+  <div class="spp-card">
+    <div class="card-title">Konfirmasi Transfer SPP Bulanan</div>
+    <div class="card-subtitle">Transfer sesuai nominal tarif bulanan ke salah satu rekening resmi TK Tadika Puri:</div>
+
+    <div class="bank-info-grid">
+      <div class="bank-box">
+        <strong>Bank BCA</strong>
+        <span>123-456-7890<br>a.n. Yayasan Tadika Puri</span>
+      </div>
+      <div class="bank-box">
+        <strong>Bank Mandiri</strong>
+        <span>098-765-4321<br>a.n. Yayasan Tadika Puri</span>
+      </div>
+      <div class="bank-box">
+        <strong>Bank BRI</strong>
+        <span>555-666-7778<br>a.n. Yayasan Tadika Puri</span>
+      </div>
+    </div>
+
+    <form action="" method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label for="bulan">Bulan Tagihan *</label>
+        <select name="bulan" id="bulan" class="form-control" required>
+          <option value="">-- Pilih Bulan Pembayaran --</option>
+          <option value="Juli 2026">Juli 2026</option>
+          <option value="Agustus 2026">Agustus 2026</option>
+          <option value="September 2026">September 2026</option>
+          <option value="Oktober 2026">Oktober 2026</option>
+          <option value="November 2026">November 2026</option>
+          <option value="Desember 2026">Desember 2026</option>
+          <option value="Januari 2027">Januari 2027</option>
+          <option value="Februari 2027">Februari 2027</option>
+          <option value="Maret 2027">Maret 2027</option>
+          <option value="April 2027">April 2027</option>
+          <option value="Mei 2027">Mei 2027</option>
+          <option value="Juni 2027">Juni 2027</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="nominal">Nominal Transfer (Rp) *</label>
+        <input type="number" name="nominal" id="nominal" class="form-control" value="{{ raw_tarif if raw_tarif is number else 400000 }}" required>
+      </div>
+
+      <div class="form-group">
+        <label for="bank">Bank Tujuan Transfer *</label>
+        <select name="bank" id="bank" class="form-control" required>
+          <option value="BCA">Bank BCA</option>
+          <option value="Mandiri">Bank Mandiri</option>
+          <option value="BRI">Bank BRI</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="bukti">Unggah Bukti Transfer (JPG/PNG/PDF) *</label>
+        <input type="file" name="bukti" id="bukti" class="form-control" accept="image/*,.pdf" required>
+      </div>
+
+      <button type="submit" class="btn-submit">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span>Kirim Konfirmasi Pembayaran SPP</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- KARTU 3: RIWAYAT PEMBAYARAN SPP -->
+  <div class="spp-card">
+    <div class="card-title">Riwayat Pembayaran SPP</div>
+    <div class="card-subtitle">Geser tabel ke samping jika melihat melalui layar ponsel.</div>
+
+    <div class="table-responsive">
+      <table class="spp-table">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Bulan</th>
+            <th>Nominal</th>
+            <th>Bank</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if list_spp %}
+            {% for item in list_spp %}
+              {% set st = item.status or 'Menunggu Verifikasi' %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ item.bulan or item.bulan_tagihan or '-' }}</td>
+                <td>
+                  {% set nom = item.nominal or item.jumlah or raw_tarif %}
+                  {% if nom is number %}
+                    Rp {{ "{:,.0f}".format(nom).replace(",", ".") }}
+                  {% else %}
+                    {{ nom }}
+                  {% endif %}
+                </td>
+                <td>{{ item.bank or item.metode_pembayaran or '-' }}</td>
+                <td>
+                  {% if st in ['Lunas', 'Disetujui', 'Lunas / Disetujui'] %}
+                    <span class="badge badge-lunas">{{ st }}</span>
+                  {% elif st == 'Ditolak' %}
+                    <span class="badge badge-ditolak">{{ st }}</span>
+                  {% else %}
+                    <span class="badge badge-pending">{{ st }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" style="text-align: center; color: #64748b; padding: 20px;">
+                Belum ada riwayat pembayaran SPP yang tercatat.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
