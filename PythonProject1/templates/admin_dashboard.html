@@ -35,7 +35,7 @@
         body::before { width: 420px; height: 420px; background: rgba(255, 255, 255, 0.45); top: -100px; right: 8%; }
         body::after { width: 360px; height: 360px; background: rgba(186, 230, 253, 0.5); bottom: -80px; left: 22%; }
 
-        .admin-layout { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+        .admin-layout { display: flex; min-height: 100vh; position: relative; }
 
         /* Frosted Glass Sidebar (Sticky 100vh) */
         .sidebar {
@@ -309,7 +309,7 @@
         .trend-up { background: rgba(16, 185, 129, 0.16); color: #047857; }
         .trend-warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
 
-            .section-label { font-size: 0.98rem; font-weight: 700; color: #ffffff; margin-bottom: 12px; text-shadow: 0 1px 6px rgba(15, 45, 70, 0.15); }
+        .section-label { font-size: 0.98rem; font-weight: 700; color: #ffffff; margin-bottom: 12px; text-shadow: 0 1px 6px rgba(15, 45, 70, 0.15); }
         .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
         .action-item {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -330,7 +330,7 @@
             display: flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
 
-            .modal-backdrop {
+        .modal-backdrop {
             display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
             backdrop-filter: blur(6px); z-index: 1200; align-items: center; justify-content: center; padding: 16px;
         }
@@ -362,7 +362,8 @@
 
         @media (max-width: 768px) {
             .sidebar {
-                position: fixed; top: 0; left: 0; bottom: 0; width: 270px; z-index: 999;
+                position: fixed; top: 0; left: 0; width: 270px; height: 100vh; height: 100dvh; z-index: 999;
+                padding-bottom: calc(22px + env(safe-area-inset-bottom));
                 transform: translateX(-100%);
             }
             .sidebar.open { transform: translateX(0); }
@@ -444,7 +445,7 @@
         </ul>
 
         <div class="sidebar-footer">
-                        <div class="profile-popover" id="profilePopover">
+            <div class="profile-popover" id="profilePopover">
                 <button type="button" class="popover-item" onclick="openAdminModal()">👤 Info Akun Admin</button>
                 <a href="/lupa_password" class="popover-item">🔑 Ubah Password Admin</a>
                 <a href="/logout" class="popover-item danger">🚪 Keluar (Logout)</a>
