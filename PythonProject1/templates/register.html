@@ -1,46 +1,257 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <title>Register</title>
-    <head>
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0">
-    <title>Login TK Tadika Puri</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet"
-    href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-    <link rel="stylesheet"
-    href="{{ url_for('static', filename='css/style.css') }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Akun - PPDB TK Tadika Puri</title>
+    <link rel="shortcut icon" href="{{ url_for('static', filename='image/logo-transparent.png') }}" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+            padding: 20px;
+        }
+
+        .auth-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 440px;
+            border-radius: 20px;
+            padding: 32px 28px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            text-align: center;
+        }
+
+        .brand-logo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .brand-logo img {
+            width: 58px;
+            height: 58px;
+            object-fit: contain;
+        }
+
+        .brand-logo span {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0284c7;
+        }
+
+        .auth-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+
+        .auth-subtitle {
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .alert {
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            text-align: left;
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        .form-group {
+            text-align: left;
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 14px;
+            color: #1e293b;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .form-control:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12);
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .toggle-pw {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #64748b;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 13px;
+            background-color: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 6px;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-submit:hover {
+            background-color: #0369a1;
+        }
+
+        .btn-submit:active {
+            transform: scale(0.99);
+        }
+
+        .auth-footer {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 13.5px;
+            color: #64748b;
+        }
+
+        .auth-footer a {
+            color: #0284c7;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .auth-footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media screen and (max-width: 480px) {
+            .auth-card {
+                padding: 26px 20px;
+                border-radius: 16px;
+            }
+            .auth-title {
+                font-size: 20px;
+            }
+        }
+    </style>
 </head>
 <body>
-<div class="login-box">
-    <h2>Register</h2>
-    <form method="POST">
-        <input type="text"
-        name="nama"
-        placeholder="Nama Lengkap"
-        required>
 
-        <input type="email"
-        name="email"
-        placeholder="Email"
-        required>
+    <div class="auth-card">
+        <div class="brand-logo">
+            <img src="{{ url_for('static', filename='image/logo-transparent.png') }}" alt="Logo TK Tadika Puri">
+            <span>TK Tadika Puri</span>
+        </div>
 
-        <input type="password"
-        name="password"
-        placeholder="Password"
-        required>
+        <h1 class="auth-title">Daftar Akun PPDB</h1>
+        <p class="auth-subtitle">
+            Buat akun orang tua untuk memulai pendaftaran siswa baru. Kode OTP akan dikirim ke email Anda.
+        </p>
 
-        <input type="text"
-        name="no_hp"
-        placeholder="Nomor HP"
-        required>
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
 
-        <button type="submit">
-            Daftar
-        </button>
-    </form>
-</div>
+        <form method="POST">
+            <div class="form-group">
+                <label for="nama">Nama Lengkap Orang Tua / Wali</label>
+                <input type="text" id="nama" name="nama" class="form-control" placeholder="Masukkan nama lengkap" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Aktif (Penerima Kode OTP)</label>
+                <input type="email" id="email" name="email" class="form-control" placeholder="contoh: orangtua@gmail.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="no_hp">Nomor HP / WhatsApp</label>
+                <input type="text" id="no_hp" name="no_hp" class="form-control" placeholder="contoh: 081234567890" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" name="password" class="form-control" placeholder="Buat password akun" required>
+                    <button type="button" class="toggle-pw" onclick="togglePassword()">Lihat</button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit">Daftar & Kirim Kode OTP</button>
+        </form>
+
+        <div class="auth-footer">
+            Sudah punya akun? <a href="/login">Login di sini</a>
+        </div>
+    </div>
+
+    <script>
+        function togglePassword() {
+            const input = document.getElementById('password');
+            const btn = document.querySelector('.toggle-pw');
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.textContent = 'Sembunyikan';
+            } else {
+                input.type = 'password';
+                btn.textContent = 'Lihat';
+            }
+        }
+    </script>
+    <script>
+    document.querySelector('form').addEventListener('submit', function () {
+        const btn = this.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+        btn.textContent = 'Mengirim Kode OTP...';
+    });
+</script>
+
 </body>
-</html>
+</html>s

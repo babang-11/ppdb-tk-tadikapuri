@@ -4,6 +4,11 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
 import time
+import random
+import json
+import urllib.request
+import urllib.error
+import ssl
 from io import BytesIO
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 from reportlab.lib import colors
@@ -40,6 +45,84 @@ def set_security_headers(response):
 
 # ================= SECRET KEY =================
 app.secret_key = 'secret123'
+
+# ================= KONFIGURASI BREVO OTP =================
+env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+if os.path.exists(env_path):
+    with open(env_path) as f:
+        for line in f:
+            if '=' in line and not line.strip().startswith('#'):
+                k, v = line.strip().split('=', 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '').strip()
+BREVO_SENDER_EMAIL = os.environ.get('BREVO_SENDER_EMAIL', 'bangbabank1@gmail.com').strip()
+BREVO_SENDER_NAME = 'PPDB TK Tadika Puri'
+
+def kirim_email_otp(email_tujuan, nama_penerima, kode_otp, tujuan):
+    if not BREVO_API_KEY:
+        print(f"[DEBUG OTP] Tujuan: {email_tujuan} | Kode OTP: {kode_otp}")
+        return False, "API Key Brevo belum diatur di file .env."
+
+    judul = (
+        f"{kode_otp} - Kode Verifikasi Pendaftaran PPDB TK Tadika Puri"
+        if tujuan == 'register'
+        else f"{kode_otp} - Kode Reset Password PPDB TK Tadika Puri"
+    )
+    keterangan = (
+        "verifikasi pendaftaran akun orang tua"
+        if tujuan == 'register'
+        else "mengatur ulang kata sandi akun PPDB Anda"
+    )
+
+    html_content = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 14px; background-color: #ffffff;">
+        <h2 style="color: #0284c7; margin-bottom: 8px;">PPDB TK Tadika Puri</h2>
+        <p style="color: #334155; font-size: 14px;">Halo <strong>{nama_penerima}</strong>,</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.5;">
+            Gunakan kode OTP 6 digit di bawah ini untuk {keterangan}:
+        </p>
+        <div style="margin: 22px 0; padding: 16px; background-color: #f0f9ff; border: 1px dashed #0284c7; border-radius: 12px; text-align: center;">
+            <span style="font-size: 30px; font-weight: bold; letter-spacing: 8px; color: #0369a1;">{kode_otp}</span>
+        </div>
+        <p style="color: #64748b; font-size: 12.5px;">
+            Kode ini hanya berlaku selama <strong>5 menit</strong>. Jangan berikan kode ini kepada siapa pun.
+        </p>
+    </div>
+    """
+
+    payload = {
+        "sender": {"name": BREVO_SENDER_NAME, "email": BREVO_SENDER_EMAIL},
+        "to": [{"email": email_tujuan, "name": nama_penerima}],
+        "subject": judul,
+        "htmlContent": html_content
+    }
+
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "accept": "application/json",
+            "api-key": BREVO_API_KEY,
+            "content-type": "application/json",
+            "user-agent": "PPDB-Tadika-Puri/1.0"
+        },
+        method="POST"
+    )
+
+    try:
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=20, context=ctx) as res:
+            if res.status in (200, 201, 202):
+                return True, "OK"
+            return False, f"Gagal mengirim email (Status {res.status})."
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")
+        print(f"Brevo HTTP {e.code}: {detail}")
+        return False, f"Server email menolak ({e.code}). Pastikan API Key aktif & Sender Verified."
+    except Exception as e:
+        print("Error koneksi Brevo:", repr(e))
+        return False, "Gagal terhubung ke server email. Silakan coba beberapa saat lagi."
 
 # ================= KONFIGURASI SQLITE DATABASE =================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -372,37 +455,44 @@ def bayar_spp():
     flash(f"Bukti pembayaran SPP bulan {bulan} berhasil dikirim!")
     return redirect('/tagihan_spp')
 
-#REGISTER (LANGKAH 1) 
+#REGISTER DENGAN OTP (LANGKAH 1) 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        nama = request.form['nama']
-        email = request.form['email']
+        nama = request.form['nama'].strip()
+        email = request.form['email'].strip().lower()
         password = request.form['password']
-        no_hp = request.form.get('no_hp', '')
+        no_hp = request.form.get('no_hp', '').strip()
 
         conn = get_db()
         cur = conn.cursor()
-
         cur.execute("SELECT id FROM users WHERE email=?", (email,))
-        if cur.fetchone():
-            conn.close()
-            flash("Email sudah terdaftar! Silakan login atau gunakan email lain.")
-            return redirect('/login')
-
-        cur.execute(
-            "INSERT INTO users (nama, email, password, role, no_hp) VALUES (?, ?, ?, ?, ?)",
-            (nama, email, password, 'user', no_hp)
-        )
-        conn.commit()
+        sudah_ada = cur.fetchone()
         conn.close()
 
-        session['login'] = True
-        session['nama'] = nama
-        session['email'] = email
-        session['role'] = 'user'
+        if sudah_ada:
+            flash("Email sudah terdaftar! Silakan login atau gunakan menu Lupa Password.")
+            return redirect('/register')
 
-        return redirect(url_for('pendaftaran'))
+        kode_otp = f"{random.randint(100000, 999999)}"
+        sukses, pesan = kirim_email_otp(email, nama, kode_otp, 'register')
+        if not sukses:
+            flash(f"Gagal mengirim kode OTP: {pesan}")
+            return redirect('/register')
+
+        session['otp_data'] = {
+            'tujuan': 'register',
+            'kode': kode_otp,
+            'expired_at': int(time.time()) + 300,
+            'last_sent': int(time.time()),
+            'percobaan': 0,
+            'nama': nama,
+            'email': email,
+            'password_hash': generate_password_hash(password),
+            'no_hp': no_hp
+        }
+        flash("Kode OTP 6 digit telah dikirim ke email Anda.")
+        return redirect('/verifikasi_otp')
 
     return render_template('register.html')
 
@@ -1029,54 +1119,162 @@ def cetak_bukti(id):
     response.headers['Content-Disposition'] = f'inline; filename=Surat_Penerimaan_{siswa[0]}.pdf'
     return response
 
-#LUPA & RESET PASSWORD
+# ================= LUPA PASSWORD, OTP & RESET PASSWORD =================
 @app.route('/lupa_password', methods=['GET', 'POST'])
 def lupa_password():
     if request.method == 'POST':
-        email = request.form['email']
+        email = request.form.get('email', '').strip().lower()
 
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("SELECT * FROM users WHERE email=?", (email,))
+        cur.execute("SELECT nama, email FROM users WHERE email=?", (email,))
         user = cur.fetchone()
         conn.close()
 
-        if user:
-            return redirect(url_for('reset_password', email=email))
-        else:
-            flash("Email tidak ditemukan!")
+        if not user:
+            flash("Email tidak ditemukan dalam sistem PPDB!")
+            return redirect('/lupa_password')
+
+        kode_otp = f"{random.randint(100000, 999999)}"
+        sukses, pesan = kirim_email_otp(email, user[0], kode_otp, 'lupa_password')
+        if not sukses:
+            flash(f"Gagal mengirim kode OTP: {pesan}")
+            return redirect('/lupa_password')
+
+        session['otp_data'] = {
+            'tujuan': 'lupa_password',
+            'kode': kode_otp,
+            'expired_at': int(time.time()) + 300,
+            'last_sent': int(time.time()),
+            'percobaan': 0,
+            'nama': user[0],
+            'email': email
+        }
+        flash("Kode OTP 6 digit telah dikirim ke email Anda.")
+        return redirect('/verifikasi_otp')
 
     return render_template('lupa_password.html')
 
+
+@app.route('/verifikasi_otp', methods=['GET', 'POST'])
+def verifikasi_otp():
+    otp_data = session.get('otp_data')
+    if not otp_data:
+        flash("Sesi verifikasi tidak ditemukan atau sudah berakhir. Silakan ulangi.")
+        return redirect('/login')
+
+    sisa_detik = max(0, otp_data['expired_at'] - int(time.time()))
+
+    if request.method == 'POST':
+        input_otp = request.form.get('otp', '').strip()
+
+        if int(time.time()) > otp_data['expired_at']:
+            flash("Kode OTP sudah kedaluwarsa. Silakan klik Kirim Ulang Kode OTP.")
+            return redirect('/verifikasi_otp')
+
+        if input_otp != otp_data['kode']:
+            otp_data['percobaan'] = otp_data.get('percobaan', 0) + 1
+            if otp_data['percobaan'] >= 5:
+                session.pop('otp_data', None)
+                flash("Terlalu banyak percobaan salah. Silakan ulangi dari awal.")
+                return redirect('/login')
+            session['otp_data'] = otp_data
+            flash(f"Kode OTP salah! Sisa percobaan: {5 - otp_data['percobaan']} kali.")
+            return redirect('/verifikasi_otp')
+
+        tujuan = otp_data['tujuan']
+        email = otp_data['email']
+
+        if tujuan == 'register':
+            conn = get_db()
+            cur = conn.cursor()
+            cur.execute("SELECT id FROM users WHERE email=?", (email,))
+            if not cur.fetchone():
+                cur.execute(
+                    "INSERT INTO users (nama, email, password, role, no_hp) VALUES (?, ?, ?, ?, ?)",
+                    (otp_data['nama'], email, otp_data['password_hash'], 'user', otp_data['no_hp'])
+                )
+                conn.commit()
+            conn.close()
+
+            session['login'] = True
+            session['nama'] = otp_data['nama']
+            session['email'] = email
+            session['role'] = 'user'
+            session.pop('otp_data', None)
+
+            flash("Email berhasil diverifikasi! Silakan lengkapi formulir pendaftaran siswa.")
+            return redirect(url_for('pendaftaran'))
+
+        elif tujuan == 'lupa_password':
+            session.pop('otp_data', None)
+            session['reset_verified_email'] = email
+            flash("OTP terverifikasi! Silakan buat password baru Anda.")
+            return redirect('/reset-password')
+
+    return render_template(
+        'verifikasi_otp.html',
+        email=otp_data['email'],
+        tujuan=otp_data['tujuan'],
+        sisa_detik=sisa_detik
+    )
+
+
+@app.route('/kirim_ulang_otp', methods=['POST'])
+def kirim_ulang_otp():
+    otp_data = session.get('otp_data')
+    if not otp_data:
+        flash("Sesi verifikasi berakhir. Silakan ulangi dari awal.")
+        return redirect('/login')
+
+    sekarang = int(time.time())
+    if sekarang - otp_data.get('last_sent', 0) < 30:
+        sisa_tunggu = 30 - (sekarang - otp_data.get('last_sent', 0))
+        flash(f"Tunggu {sisa_tunggu} detik sebelum meminta kode OTP baru.")
+        return redirect('/verifikasi_otp')
+
+    kode_baru = f"{random.randint(100000, 999999)}"
+    sukses, pesan = kirim_email_otp(otp_data['email'], otp_data['nama'], kode_baru, otp_data['tujuan'])
+    if not sukses:
+        flash(f"Gagal mengirim ulang OTP: {pesan}")
+        return redirect('/verifikasi_otp')
+
+    otp_data['kode'] = kode_baru
+    otp_data['expired_at'] = sekarang + 300
+    otp_data['last_sent'] = sekarang
+    otp_data['percobaan'] = 0
+    session['otp_data'] = otp_data
+
+    flash("Kode OTP baru telah dikirim ke email Anda.")
+    return redirect('/verifikasi_otp')
+
+
 @app.route('/reset-password', methods=['GET', 'POST'])
 def reset_password():
+    email_terverifikasi = session.get('reset_verified_email')
+    if not email_terverifikasi:
+        flash("Silakan verifikasi kode OTP terlebih dahulu sebelum mengubah password.")
+        return redirect('/lupa_password')
+
     if request.method == 'POST':
-        email = request.form.get('email')
-        password_baru = request.form.get('password_baru')
+        password_baru = request.form.get('password_baru', '')
 
-        if not email or not password_baru:
-            flash("Semua field wajib diisi!")
-            return redirect(url_for('reset_password'))
-
-        conn = get_db()
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM users WHERE email=?", (email,))
-        user = cur.fetchone()
-
-        if not user:
-            conn.close()
-            flash("User tidak ditemukan!")
-            return redirect(url_for('reset_password'))
+        if len(password_baru) < 4:
+            flash("Password baru minimal 4 karakter!")
+            return redirect('/reset-password')
 
         password_hash = generate_password_hash(password_baru)
-        cur.execute("UPDATE users SET password=? WHERE email=?", (password_hash, email))
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("UPDATE users SET password=? WHERE email=?", (password_hash, email_terverifikasi))
         conn.commit()
         conn.close()
 
+        session.pop('reset_verified_email', None)
         flash("Password berhasil direset! Silakan login.")
         return redirect(url_for('login'))
 
-    return render_template('reset_password.html')
+    return render_template('reset_password.html', email=email_terverifikasi)
 
 @app.route('/logout')
 def logout():
