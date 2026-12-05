@@ -15,6 +15,15 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 
+# ================= MUAT KONFIGURASI .ENV =================
+env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+if os.path.exists(env_path):
+    with open(env_path) as f:
+        for line in f:
+            if '=' in line and not line.strip().startswith('#'):
+                k, v = line.strip().split('=', 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
 app = Flask(__name__)
 IS_PRODUCTION = 'PYTHONANYWHERE_DOMAIN' in os.environ
 app.config.update(
@@ -22,6 +31,46 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
 )
+
+# ================= SECRET KEY =================
+app.secret_key = os.environ.get('SECRET_KEY') or os.urandom(24).hex()
+
+@app.before_request
+def lindungi_file_sensitif():
+    path = request.path
+    if path.startswith('/static/uploads/') or path.startswith('/static/bukti/'):
+        if 'login' not in session:
+            return "Akses ditolak!", 403
+        if session.get('role') == 'admin':
+            return None
+
+        nama_file = os.path.basename(path)
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT 1 FROM users WHERE email=? AND foto=?",
+            (session['email'], nama_file)
+        )
+        milik_profil = cur.fetchone()
+        cur.execute(
+            "SELECT 1 FROM siswa WHERE email=? AND (file_kk=? OR file_akta=? OR foto=?)",
+            (session['email'], nama_file, nama_file, nama_file)
+        )
+        milik_siswa = cur.fetchone()
+        cur.execute(
+            "SELECT 1 FROM pembayaran WHERE email=? AND bukti=?",
+            (session['email'], nama_file)
+        )
+        milik_bayar = cur.fetchone()
+        cur.execute(
+            "SELECT 1 FROM pembayaran_spp WHERE email=? AND bukti=?",
+            (session['email'], nama_file)
+        )
+        milik_spp = cur.fetchone()
+        conn.close()
+
+        if not (milik_profil or milik_siswa or milik_bayar or milik_spp):
+            return "Akses ditolak!", 403
 
 @app.after_request
 def set_security_headers(response):
@@ -43,18 +92,7 @@ def set_security_headers(response):
     )
     return response
 
-# ================= SECRET KEY =================
-app.secret_key = 'secret123'
-
 # ================= KONFIGURASI BREVO OTP =================
-env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
-if os.path.exists(env_path):
-    with open(env_path) as f:
-        for line in f:
-            if '=' in line and not line.strip().startswith('#'):
-                k, v = line.strip().split('=', 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '').strip()
 BREVO_SENDER_EMAIL = os.environ.get('BREVO_SENDER_EMAIL', 'bangbabank1@gmail.com').strip()
 BREVO_SENDER_NAME = 'PPDB TK Tadika Puri'
@@ -257,11 +295,17 @@ def init_db():
         )
     """)
 
-    cur.execute("SELECT * FROM users WHERE role='admin'")
-    if not cur.fetchone():
+    cur.execute("SELECT id, password FROM users WHERE role='admin'")
+    admin_user = cur.fetchone()
+    if not admin_user:
         cur.execute(
             "INSERT INTO users (nama, email, password, role) VALUES (?, ?, ?, ?)",
-            ('Admin TK Tadika Puri', 'admin@tadikapuri.com', 'admin123', 'admin')
+            ('Admin TK Tadika Puri', 'admin@tadikapuri.com', generate_password_hash('admin123'), 'admin')
+        )
+    elif admin_user['password'] == 'admin123':
+        cur.execute(
+            "UPDATE users SET password=? WHERE id=?",
+            (generate_password_hash('admin123'), admin_user['id'])
         )
 
     conn.commit()
@@ -365,7 +409,7 @@ def dashboard():
         pembayaran=data_bayar
     )
 
-#HALAMAN TAGIHAN SPP BULANAN (USER) 
+#HALAMAN TAGIHAN SPP BULANAN (USER)
 @app.route('/tagihan_spp')
 def tagihan_spp():
     if 'login' not in session:
@@ -388,12 +432,6 @@ def tagihan_spp():
 
     cur.execute("SELECT * FROM siswa WHERE email=? ORDER BY id DESC LIMIT 1", (session['email'],))
     siswa = cur.fetchone()
-    if not siswa:
-        cur.execute("SELECT * FROM siswa WHERE nama_siswa LIKE ? ORDER BY id DESC LIMIT 1", ('%' + session['nama'] + '%',))
-        siswa = cur.fetchone()
-    if not siswa:
-        cur.execute("SELECT * FROM siswa ORDER BY id DESC LIMIT 1")
-        siswa = cur.fetchone()
 
     cur.execute("SELECT * FROM pembayaran_spp WHERE email=? ORDER BY id_spp DESC", (session['email'],))
     riwayat_spp = cur.fetchall()
@@ -455,7 +493,7 @@ def bayar_spp():
     flash(f"Bukti pembayaran SPP bulan {bulan} berhasil dikirim!")
     return redirect('/tagihan_spp')
 
-#REGISTER DENGAN OTP (LANGKAH 1) 
+#REGISTER DENGAN OTP (LANGKAH 1)
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
@@ -496,7 +534,7 @@ def register():
 
     return render_template('register.html')
 
-#PENDAFTARAN FORMAL (LANGKAH 2) 
+#PENDAFTARAN FORMAL (LANGKAH 2)
 @app.route('/pendaftaran', methods=['GET', 'POST'])
 def pendaftaran():
     if 'login' not in session:
@@ -574,12 +612,13 @@ def pembayaran():
     siswa = cur.fetchone()
 
     if not siswa:
-        cur.execute("SELECT * FROM siswa ORDER BY id DESC LIMIT 1")
-        siswa = cur.fetchone()
+        conn.close()
+        flash("Silakan lengkapi formulir pendaftaran siswa terlebih dahulu.")
+        return redirect(url_for('pendaftaran'))
 
-    jenjang = siswa['jenjang'] if siswa and siswa['jenjang'] else 'Kinder A'
-    tipe_program = siswa['tipe_program'] if siswa and siswa['tipe_program'] else 'Tatap Muka Rutin'
-    kelas = siswa['kelas'] if siswa and siswa['kelas'] else 'Reguler'
+    jenjang = siswa['jenjang'] if siswa['jenjang'] else 'Kinder A'
+    tipe_program = siswa['tipe_program'] if siswa['tipe_program'] else 'Tatap Muka Rutin'
+    kelas = siswa['kelas'] if siswa['kelas'] else 'Reguler'
     rincian = hitung_biaya_ppdb(jenjang, tipe_program, kelas)
 
     if request.method == 'POST':
@@ -624,15 +663,6 @@ def status_pembayaran():
 
     cur.execute("SELECT id FROM siswa WHERE email=? ORDER BY id DESC LIMIT 1", (session['email'],))
     data_siswa = cur.fetchone()
-
-    if not data_siswa:
-        cur.execute("SELECT id FROM siswa WHERE nama_siswa LIKE ? ORDER BY id DESC LIMIT 1", ('%' + session['nama'] + '%',))
-        data_siswa = cur.fetchone()
-
-    if not data_siswa:
-        cur.execute("SELECT id FROM siswa ORDER BY id DESC LIMIT 1")
-        data_siswa = cur.fetchone()
-
     conn.close()
 
     status = data_bayar[0] if data_bayar else "Belum Bayar"
@@ -684,7 +714,7 @@ def profile():
     conn.close()
     return render_template('profile.html', user=user)
 
-#DASHBOARD ADMIN 
+#DASHBOARD ADMIN
 @app.route('/admin_dashboard')
 def admin_dashboard():
     if session.get('role') != 'admin':
@@ -717,7 +747,7 @@ def admin_dashboard():
         total_spp=total_spp
     )
 
-#DATA SISWA (ADMIN) 
+#DATA SISWA (ADMIN)
 @app.route('/data_siswa')
 def data_siswa():
     if session.get('role') != 'admin':
@@ -731,7 +761,7 @@ def data_siswa():
 
     return render_template('data_siswa.html', siswa=data)
 
-#DETAIL SISWA (ADMIN) 
+#DETAIL SISWA (ADMIN)
 @app.route('/detail_siswa/<id>')
 def detail_siswa(id):
     if session.get('role') != 'admin':
@@ -874,7 +904,7 @@ def verifikasi_spp(id, status):
 
     return redirect('/data_spp')
 
-#MANAGEMENT USER (ADMIN) 
+#MANAGEMENT USER (ADMIN)
 @app.route('/tambah', methods=['POST'])
 def tambah_user():
     if session.get('role') != 'admin':
@@ -1020,17 +1050,25 @@ def cetak_bukti(id):
 
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""
-        SELECT nama_siswa, nama_panggilan, tempat_lahir, tanggal_lahir,
-               jenis_kelamin, agama, alamat, nama_ayah, nama_ibu
-        FROM siswa
-        WHERE id=?
-    """, (id,))
+    if session.get('role') == 'admin':
+        cur.execute("""
+            SELECT nama_siswa, nama_panggilan, tempat_lahir, tanggal_lahir,
+                   jenis_kelamin, agama, alamat, nama_ayah, nama_ibu
+            FROM siswa
+            WHERE id=?
+        """, (id,))
+    else:
+        cur.execute("""
+            SELECT nama_siswa, nama_panggilan, tempat_lahir, tanggal_lahir,
+                   jenis_kelamin, agama, alamat, nama_ayah, nama_ibu
+            FROM siswa
+            WHERE id=? AND email=?
+        """, (id, session['email']))
     siswa = cur.fetchone()
     conn.close()
 
     if not siswa:
-        return "Data siswa tidak ditemukan!"
+        return "Data siswa tidak ditemukan atau Anda tidak memiliki akses!", 403
 
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=40, leftMargin=40, topMargin=40, bottomMargin=40)
