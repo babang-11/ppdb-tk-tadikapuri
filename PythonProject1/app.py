@@ -15,8 +15,10 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 # ================= MUAT KONFIGURASI .ENV =================
-env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+env_path = os.path.join(BASE_DIR, '.env')
 if os.path.exists(env_path):
     with open(env_path) as f:
         for line in f:
@@ -24,7 +26,11 @@ if os.path.exists(env_path):
                 k, v = line.strip().split('=', 1)
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, 'templates'),
+    static_folder=os.path.join(BASE_DIR, 'static')
+)
 IS_PRODUCTION = 'PYTHONANYWHERE_DOMAIN' in os.environ
 app.config.update(
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
@@ -163,7 +169,6 @@ def kirim_email_otp(email_tujuan, nama_penerima, kode_otp, tujuan):
         return False, "Gagal terhubung ke server email. Silakan coba beberapa saat lagi."
 
 # ================= KONFIGURASI SQLITE DATABASE =================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, 'ppdb.db')
 
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'static/uploads')
@@ -663,12 +668,49 @@ def status_pembayaran():
 
     cur.execute("SELECT id FROM siswa WHERE email=? ORDER BY id DESC LIMIT 1", (session['email'],))
     data_siswa = cur.fetchone()
+
+    if not data_siswa:
+        cur.execute("""
+            SELECT id FROM siswa
+            WHERE (email IS NULL OR email = '') AND nama_siswa LIKE ?
+            ORDER BY id DESC LIMIT 1
+        """, ('%' + session['nama'] + '%',))
+        data_siswa = cur.fetchone()
+
     conn.close()
 
     status = data_bayar[0] if data_bayar else "Belum Bayar"
     id_siswa = data_siswa[0] if data_siswa else None
 
     return render_template('status_pembayaran.html', status=status, id_siswa=id_siswa)
+
+@app.route('/download_bukti_user')
+@app.route('/download_bukti_user/')
+@app.route('/cetak_bukti')
+@app.route('/cetak_bukti/')
+def download_bukti_user_auto():
+    if 'login' not in session:
+        return redirect('/login')
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM siswa WHERE email=? ORDER BY id DESC LIMIT 1", (session['email'],))
+    data_siswa = cur.fetchone()
+
+    if not data_siswa:
+        cur.execute("""
+            SELECT id FROM siswa
+            WHERE (email IS NULL OR email = '') AND nama_siswa LIKE ?
+            ORDER BY id DESC LIMIT 1
+        """, ('%' + session['nama'] + '%',))
+        data_siswa = cur.fetchone()
+    conn.close()
+
+    if not data_siswa:
+        flash("Biodata siswa belum ditemukan. Silakan lengkapi formulir pendaftaran siswa terlebih dahulu.")
+        return redirect(url_for('pendaftaran'))
+
+    return cetak_bukti(data_siswa[0])
 
 @app.route('/download_bukti_user/<id>')
 def download_bukti_user(id):
@@ -1062,8 +1104,8 @@ def cetak_bukti(id):
             SELECT nama_siswa, nama_panggilan, tempat_lahir, tanggal_lahir,
                    jenis_kelamin, agama, alamat, nama_ayah, nama_ibu
             FROM siswa
-            WHERE id=? AND email=?
-        """, (id, session['email']))
+            WHERE id=? AND (email=? OR ((email IS NULL OR email = '') AND nama_siswa LIKE ?))
+        """, (id, session['email'], '%' + session['nama'] + '%'))
     siswa = cur.fetchone()
     conn.close()
 
