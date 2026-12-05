@@ -415,13 +415,16 @@ def dashboard():
     )
 
 #HALAMAN TAGIHAN SPP BULANAN (USER)
-@app.route('/tagihan_spp')
+@app.route('/tagihan_spp', methods=['GET', 'POST'])
 def tagihan_spp():
     if 'login' not in session:
         return redirect('/login')
 
     if session.get('role') == 'admin':
         return redirect('/admin_dashboard')
+
+    if request.method == 'POST':
+        return bayar_spp()
 
     conn = get_db()
     cur = conn.cursor()
@@ -463,9 +466,9 @@ def bayar_spp():
     if 'login' not in session:
         return redirect('/login')
 
-    bulan = request.form.get('bulan')
+    bulan = request.form.get('bulan') or request.form.get('bulan_spp') or time.strftime('%B %Y')
     metode_pembayaran = request.form.get('metode_pembayaran', 'Bank BCA')
-    file = request.files.get('bukti_spp')
+    file = request.files.get('bukti_spp') or request.files.get('bukti')
 
     if not file or file.filename == '':
         flash("Harap unggah file bukti transfer SPP terlebih dahulu!")
