@@ -1,5 +1,5 @@
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, session, flash, make_response
+from flask import Flask, render_template, request, redirect, url_for, session, flash, make_response, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
@@ -318,6 +318,18 @@ def init_db():
 
 init_db()
 
+def buat_captcha_mtk():
+    angka1 = random.randint(1, 20)
+    angka2 = random.randint(1, 20)
+    soal = f"{angka1} + {angka2} = ?"
+    session['captcha_jawaban'] = angka1 + angka2
+    session['captcha_soal'] = soal
+    return soal
+
+@app.route('/refresh_captcha')
+def refresh_captcha():
+    return jsonify({'soal': buat_captcha_mtk()})
+
 @app.route('/')
 def home():
     sudah_bayar = False
@@ -341,12 +353,32 @@ def home():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        email = request.form['email']
-        password = request.form['password']
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
+        jawaban_user = request.form.get('captcha', '').strip()
+
+        sekarang = int(time.time())
+        lock_until = session.get('login_lock_until', 0)
+        if sekarang < lock_until:
+            sisa = lock_until - sekarang
+            flash(f"Terlalu banyak percobaan gagal. Silakan tunggu {sisa} detik lagi.")
+            return render_template('login.html', captcha_soal=buat_captcha_mtk(), email_lama=email)
+
+        jawaban_benar = session.pop('captcha_jawaban', None)
+        if jawaban_benar is None or not jawaban_user.isdigit() or int(jawaban_user) != jawaban_benar:
+            gagal = session.get('login_gagal', 0) + 1
+            session['login_gagal'] = gagal
+            if gagal >= 5:
+                session['login_lock_until'] = sekarang + 60
+                session['login_gagal'] = 0
+                flash("Terlalu banyak percobaan salah. Akun dikunci sementara selama 60 detik.")
+            else:
+                flash("Kode keamanan (hasil penjumlahan) salah! Silakan hitung kembali.")
+            return render_template('login.html', captcha_soal=buat_captcha_mtk(), email_lama=email)
 
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("SELECT nama, email, password, role, foto FROM users WHERE email=?", (email,))
+        cur.execute("SELECT nama, email, password, role, foto FROM users WHERE LOWER(email)=LOWER(?)", (email,))
         user = cur.fetchone()
         conn.close()
 
@@ -356,6 +388,8 @@ def login():
                 is_valid = True
 
         if is_valid:
+            session.pop('login_gagal', None)
+            session.pop('login_lock_until', None)
             session['login'] = True
             session['nama'] = user[0]
             session['email'] = user[1]
@@ -368,9 +402,18 @@ def login():
             else:
                 return redirect('/dashboard')
 
-        flash("Login gagal! Email atau password salah.")
+        gagal = session.get('login_gagal', 0) + 1
+        session['login_gagal'] = gagal
+        if gagal >= 5:
+            session['login_lock_until'] = sekarang + 60
+            session['login_gagal'] = 0
+            flash("Terlalu banyak percobaan salah. Coba lagi dalam 60 detik.")
+        else:
+            flash("Login gagal! Email atau password salah.")
 
-    return render_template('login.html')
+        return render_template('login.html', captcha_soal=buat_captcha_mtk(), email_lama=email)
+
+    return render_template('login.html', captcha_soal=buat_captcha_mtk())
 
 @app.route('/dashboard')
 def dashboard():

@@ -7,7 +7,7 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     
@@ -74,11 +74,58 @@
             font-size: 0.9rem;
             outline: none;
             transition: all 0.2s ease;
+            box-sizing: border-box;
         }
 
         .login-card .input-group input:focus {
             border-color: #0288d1;
             box-shadow: 0 0 0 4px rgba(2, 136, 209, 0.15);
+        }
+
+        .captcha-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .captcha-header label {
+            margin-bottom: 0 !important;
+            text-transform: uppercase;
+            font-size: 0.78rem !important;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-refresh-captcha {
+            background: none;
+            border: none;
+            color: #0288d1;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0;
+            transition: color 0.2s ease;
+        }
+
+        .btn-refresh-captcha:hover {
+            color: #01579b;
+        }
+
+        .captcha-box {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border: 1.5px dashed #7dd3fc;
+            border-radius: 16px;
+            padding: 11px 16px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: 3px;
+            color: #01579b;
+            user-select: none;
+            margin-bottom: 10px;
         }
 
         .btn-login-submit {
@@ -147,12 +194,23 @@
         <form action="/login" method="POST">
             <div class="input-group">
                 <label>Email *</label>
-                <input type="email" name="email" placeholder="Masukkan email terdaftar" required>
+                <input type="email" name="email" value="{{ email_lama or '' }}" placeholder="Masukkan email terdaftar" required>
             </div>
 
             <div class="input-group">
                 <label>Password *</label>
                 <input type="password" name="password" placeholder="Masukkan password" required>
+            </div>
+
+            <div class="input-group">
+                <div class="captcha-header">
+                    <label for="captcha">Kode Keamanan *</label>
+                    <button type="button" class="btn-refresh-captcha" onclick="gantiKodeCaptcha()">
+                        <span>&#8635;</span> Ganti kode
+                    </button>
+                </div>
+                <div id="box-soal-captcha" class="captcha-box">{{ captcha_soal }}</div>
+                <input type="number" id="captcha" name="captcha" inputmode="numeric" placeholder="Masukkan hasil penjumlahan di atas" required>
             </div>
 
             <button type="submit" class="btn-login-submit">Masuk Sekarang</button>
@@ -164,6 +222,19 @@
         </div>
     </div>
 </section>
+
+<script>
+    function gantiKodeCaptcha() {
+        fetch('/refresh_captcha')
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                document.getElementById('box-soal-captcha').textContent = data.soal;
+                var input = document.getElementById('captcha');
+                input.value = '';
+                input.focus();
+            });
+    }
+</script>
 
 </body>
 </html>
