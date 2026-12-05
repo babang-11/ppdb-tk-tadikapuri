@@ -684,6 +684,8 @@ def status_pembayaran():
 
     return render_template('status_pembayaran.html', status=status, id_siswa=id_siswa)
 
+@app.route('/cetak_surat')
+@app.route('/cetak_surat/')
 @app.route('/download_bukti_user')
 @app.route('/download_bukti_user/')
 @app.route('/cetak_bukti')
@@ -712,6 +714,7 @@ def download_bukti_user_auto():
 
     return cetak_bukti(data_siswa[0])
 
+@app.route('/cetak_surat/<id>')
 @app.route('/download_bukti_user/<id>')
 def download_bukti_user(id):
     if 'login' not in session:
