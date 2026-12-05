@@ -1197,9 +1197,10 @@ def cetak_bukti(id):
 
     doc.build(elements)
     buffer.seek(0)
+    nama_file_pdf = secure_filename(f"Surat_Penerimaan_{siswa[0]}.pdf") or "Surat_Penerimaan.pdf"
     response = make_response(buffer.getvalue())
     response.headers['Content-Type'] = 'application/pdf'
-    response.headers['Content-Disposition'] = f'inline; filename=Surat_Penerimaan_{siswa[0]}.pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename="{nama_file_pdf}"'
     return response
 
 # ================= LUPA PASSWORD, OTP & RESET PASSWORD =================
